@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NeoCode AI – AI Code Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* ─── RESET & ROOT ─────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --cyan:    #00f5ff;
+    --purple:  #bf5fff;
+    --green:   #39ff14;
+    --pink:    #ff2d78;
+    --amber:   #ffaa00;
+    --bg:      #080b14;
+    --surface: #0d1120;
+    --card:    #111827;
+    --card2:   #161f33;
+    --border:  rgba(0,245,255,.15);
+    --border2: rgba(191,95,255,.2);
+    --tp:      #e8f0fe;
+    --ts:      #7b8db0;
+    --tm:      #4a5578;
+    --mono:    'Space Mono', monospace;
+    --display: 'Syne', sans-serif;
+  }
+
+  html, body { height: 100%; }
+
+  body {
+    font-family: var(--display);
+    background: var(--bg);
+    color: var(--tp);
+    overflow: hidden;
+  }
+
+  /* ambient glows */
+  body::before, body::after {
+    content: ''; position: fixed; pointer-events: none; z-index: 0; border-radius: 50%;
+  }
+  body::before {
+    width: 700px; height: 700px; top: -200px; left: -200px;
+    background: radial-gradient(ellipse, rgba(0,245,255,.07) 0%, transparent 70%);
+  }
+  body::after {
+    width: 600px; height: 600px; bottom: -200px; right: -200px;
+    background: radial-gradient(ellipse, rgba(191,95,255,.09) 0%, transparent 70%);
+  }
+
+  /* ─── APP SHELL ───────────────────────────────────── */
+  .app { position: relative; z-index: 1; display: flex; flex-direction: column; height: 100vh; max-width: 960px; margin: 0 auto; }
+
+  /* ─── HEADER ──────────────────────────────────────── */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 20px;
+    background: rgba(8,11,20,.95); backdrop-filter: blur(14px);
+    border-bottom: .5px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .logo { display: flex; align-items: center; gap: 12px; }
+
+  .logo-icon {
+    width: 38px; height: 38px; border-radius: 11px;
+    background: linear-gradient(135deg,rgba(0,245,255,.18),rgba(191,95,255,.18));
+    border: 1px solid rgba(0,245,255,.35);
+    display: flex; align-items: center; justify-content: center; font-size: 18px;
+  }
+
+  .logo-name {
+    font-size: 20px; font-weight: 800; letter-spacing: -.4px;
+    background: linear-gradient(90deg, var(--cyan), var(--purple));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+
+  .logo-badge {
+    font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+    color: var(--cyan); border: 1px solid rgba(0,245,255,.3);
+    padding: 2px 7px; border-radius: 20px; background: rgba(0,245,255,.07);
+  }
+
+  .hdr-btns { display: flex; gap: 8px; }
+
+  .hdr-btn {
+    display: flex; align-items: center; gap: 6px;
+    padding: 7px 14px; border-radius: 9px; font-size: 12px; font-weight: 700;
+    font-family: var(--display); letter-spacing: .4px; cursor: pointer;
+    transition: all .2s; border: .5px solid var(--border);
+    background: var(--card); color: var(--ts);
+  }
+  .hdr-btn:hover { border-color: var(--cyan); color: var(--cyan); background: rgba(0,245,255,.06); }
+  .hdr-btn.active { border-color: var(--cyan); color: var(--cyan); background: rgba(0,245,255,.1); }
+
+  /* ─── NAV TABS ────────────────────────────────────── */
+  .nav {
+    display: flex; gap: 0;
+    background: rgba(8,11,20,.85); border-bottom: .5px solid var(--border);
+    flex-shrink: 0; padding: 0 20px;
+  }
+
+  .tab {
+    padding: 12px 18px; font-size: 12px; font-weight: 700; letter-spacing: .6px;
+    font-family: var(--display); cursor: pointer; color: var(--tm);
+    border-bottom: 2.5px solid transparent; transition: all .2s;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .tab.active { color: var(--cyan); border-bottom-color: var(--cyan); }
+  .tab:hover:not(.active) { color: var(--ts); }
+
+  /* ─── SCREENS ─────────────────────────────────────── */
+  .screens { flex: 1; overflow: hidden; position: relative; }
+  .screen { display: none; height: 100%; flex-direction: column; }
+  .screen.active { display: flex; }
+
+  /* ══════════════════════════════════════════════════
+     SCREEN 1 – CHAT
+  ══════════════════════════════════════════════════ */
+  .chat-wrap { flex: 1; overflow-y: auto; padding: 24px 20px 12px; display: flex; flex-direction: column; gap: 20px; }
+  .chat-wrap::-webkit-scrollbar { width: 3px; }
+  .chat-wrap::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+  .msg { display: flex; gap: 12px; align-items: flex-start; animation: fadeUp .3s ease; }
+  .msg.user { flex-direction: row-reverse; }
+
+  @keyframes fadeUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+
+  .av {
+    width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700; font-family: var(--display);
+  }
+  .av.ai { background:linear-gradient(135deg,rgba(0,245,255,.2),rgba(191,95,255,.2)); border:1px solid rgba(0,245,255,.3); color:var(--cyan); }
+  .av.u  { background:linear-gradient(135deg,rgba(255,45,120,.2),rgba(255,170,0,.2));  border:1px solid rgba(255,45,120,.3); color:var(--pink); }
+
+  .bubble { max-width: 72%; }
+
+  .bubble-text {
+    padding: 11px 15px; font-size: 14px; line-height: 1.65;
+    border-radius: 4px 14px 14px 14px;
+  }
+  .msg.user .bubble-text { border-radius: 14px 4px 14px 14px; }
+
+  .ai .bubble-text  { background: var(--card); border: .5px solid var(--border); color: var(--tp); }
+  .msg.user .bubble-text { background: linear-gradient(135deg,rgba(0,245,255,.12),rgba(191,95,255,.12)); border: .5px solid rgba(0,245,255,.25); color: var(--tp); }
+
+  .bubble-time { font-size: 10px; color: var(--tm); margin-top: 4px; padding: 0 4px; font-family: var(--mono); }
+  .msg.user .bubble-time { text-align: right; }
+
+  /* code block inside chat */
+  .code-block {
+    margin-top: 10px;
+    background: #050810; border: .5px solid var(--border2); border-radius: 10px; overflow: hidden;
+  }
+  .code-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 14px; background: rgba(191,95,255,.08); border-bottom: .5px solid var(--border2);
+  }
+  .code-lang { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; color: var(--purple); font-family: var(--mono); }
+  .code-actions { display: flex; gap: 6px; }
+  .code-btn {
+    font-size: 10px; font-weight: 700; font-family: var(--display); letter-spacing: .5px;
+    padding: 3px 9px; border-radius: 6px; cursor: pointer; transition: all .2s;
+    border: .5px solid var(--border); background: transparent; color: var(--ts);
+  }
+  .code-btn:hover { color: var(--cyan); border-color: var(--cyan); }
+  .code-btn.preview-btn:hover { color: var(--green); border-color: var(--green); }
+  .code-btn.dl-btn:hover { color: var(--amber); border-color: var(--amber); }
+
+  pre { padding: 14px; overflow-x: auto; font-family: var(--mono); font-size: 12px; line-height: 1.7; color: #c8d8f0; }
+  pre::-webkit-scrollbar { height: 3px; }
+  pre::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+  /* syntax colors */
+  .kw  { color: #bf5fff; }
+  .str { color: #39ff14; }
+  .tag { color: #00f5ff; }
+  .atr { color: #ffaa00; }
+  .cm  { color: #4a5578; }
+  .fn  { color: #ff2d78; }
+
+  /* input area */
+  .chat-input-wrap {
+    padding: 14px 20px 18px; background: rgba(8,11,20,.95);
+    border-top: .5px solid var(--border); flex-shrink: 0;
+  }
+
+  .input-row { display: flex; gap: 10px; align-items: flex-end; }
+
+  .prompt-input {
+    flex: 1; background: var(--card2); border: .5px solid var(--border2);
+    border-radius: 14px; padding: 12px 16px; font-size: 14px; font-family: var(--display);
+    color: var(--tp); resize: none; outline: none; line-height: 1.5;
+    transition: border-color .2s; min-height: 48px; max-height: 140px;
+  }
+  .prompt-input::placeholder { color: var(--tm); }
+  .prompt-input:focus { border-color: var(--cyan); }
+
+  .send-btn {
+    width: 48px; height: 48px; border-radius: 14px; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--cyan), var(--purple));
+    border: none; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 20px; transition: transform .15s, box-shadow .2s;
+  }
+  .send-btn:hover { transform: scale(1.06); box-shadow: 0 0 18px rgba(0,245,255,.35); }
+  .send-btn:active { transform: scale(.96); }
+
+  .input-hints { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+  .hint-chip {
+    font-size: 11px; font-weight: 600; font-family: var(--display);
+    padding: 4px 10px; border-radius: 20px; cursor: pointer; transition: all .18s;
+    border: .5px solid var(--border2); background: rgba(191,95,255,.06); color: var(--ts);
+  }
+  .hint-chip:hover { border-color: var(--purple); color: var(--purple); background: rgba(191,95,255,.12); }
+
+  /* typing indicator */
+  .typing { display: flex; align-items: center; gap: 5px; padding: 11px 15px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); animation: bounce .9s infinite; }
+  .dot:nth-child(2) { animation-delay: .15s; background: var(--purple); }
+  .dot:nth-child(3) { animation-delay: .3s; background: var(--pink); }
+  @keyframes bounce { 0%,60%,100%{transform:translateY(0);} 30%{transform:translateY(-6px);} }
+
+  /* ══════════════════════════════════════════════════
+     SCREEN 2 – PREVIEW
+  ══════════════════════════════════════════════════ */
+  .preview-toolbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 20px; background: var(--surface); border-bottom: .5px solid var(--border);
+    flex-shrink: 0; gap: 10px;
+  }
+  .preview-url {
+    flex: 1; background: var(--card); border: .5px solid var(--border);
+    border-radius: 8px; padding: 7px 14px; font-size: 12px; font-family: var(--mono);
+    color: var(--ts); display: flex; align-items: center; gap: 8px;
+  }
+  .url-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+  .refresh-btn {
+    padding: 7px 14px; border-radius: 8px; font-size: 12px; font-weight: 700;
+    font-family: var(--display); cursor: pointer; transition: all .2s;
+    border: .5px solid var(--border); background: var(--card); color: var(--ts);
+  }
+  .refresh-btn:hover { color: var(--green); border-color: var(--green); }
+
+  #preview-frame { flex: 1; border: none; background: #fff; }
+
+  /* ══════════════════════════════════════════════════
+     SCREEN 3 – TEMPLATES
+  ══════════════════════════════════════════════════ */
+  .templates-grid {
+    flex: 1; overflow-y: auto; padding: 20px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(240px,1fr)); gap: 14px;
+  }
+  .templates-grid::-webkit-scrollbar { width: 3px; }
+  .templates-grid::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+  .tpl-card {
+    background: var(--card); border: .5px solid var(--border); border-radius: 16px;
+    padding: 18px; cursor: pointer; transition: all .22s;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .tpl-card:hover { border-color: var(--cyan); transform: translateY(-2px); box-shadow: 0 8px 28px rgba(0,245,255,.09); }
+
+  .tpl-icon { font-size: 26px; width: 46px; height: 46px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+  .tpl-name { font-size: 14px; font-weight: 700; color: var(--tp); }
+  .tpl-desc { font-size: 12px; color: var(--ts); line-height: 1.5; }
+  .tpl-tag {
+    display: inline-flex; align-items: center; font-size: 10px; font-weight: 700;
+    padding: 3px 8px; border-radius: 20px; letter-spacing: .5px; margin-top: 2px;
+  }
+
+  /* ══════════════════════════════════════════════════
+     SCREEN 4 – HISTORY
+  ══════════════════════════════════════════════════ */
+  .history-list { flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
+  .history-list::-webkit-scrollbar { width: 3px; }
+  .history-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+  .hist-item {
+    background: var(--card); border: .5px solid var(--border); border-radius: 13px;
+    padding: 14px 16px; cursor: pointer; transition: all .2s; display: flex; gap: 12px; align-items: flex-start;
+  }
+  .hist-item:hover { border-color: var(--purple); }
+
+  .hist-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+  .hist-body { flex: 1; min-width: 0; }
+  .hist-prompt { font-size: 13px; font-weight: 600; color: var(--tp); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hist-meta { font-size: 11px; color: var(--tm); margin-top: 3px; font-family: var(--mono); }
+  .hist-lang {
+    font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 20px; letter-spacing: .5px; flex-shrink: 0;
+  }
+
+  /* ══════════════════════════════════════════════════
+     MODAL – PREVIEW POPUP
+  ══════════════════════════════════════════════════ */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 100; display: none;
+    background: rgba(0,0,0,.8); backdrop-filter: blur(6px);
+    align-items: center; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+
+  .modal {
+    background: var(--card); border: .5px solid var(--border2);
+    border-radius: 18px; width: 90vw; max-width: 900px; height: 85vh;
+    display: flex; flex-direction: column; overflow: hidden;
+    animation: modalIn .25s ease;
+  }
+  @keyframes modalIn { from{opacity:0;transform:scale(.95)} to{opacity:1;transform:scale(1)} }
+
+  .modal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 18px; border-bottom: .5px solid var(--border); flex-shrink: 0;
+  }
+  .modal-title { font-size: 14px; font-weight: 700; color: var(--cyan); }
+  .close-btn {
+    width: 30px; height: 30px; border-radius: 8px; border: .5px solid var(--border);
+    background: var(--surface); color: var(--ts); cursor: pointer; font-size: 16px;
+    display: flex; align-items: center; justify-content: center; transition: all .2s;
+  }
+  .close-btn:hover { color: var(--pink); border-color: var(--pink); }
+
+  #modal-frame { flex: 1; border: none; background: #fff; }
+
+  /* ══════════════════════════════════════════════════
+     TOAST
+  ══════════════════════════════════════════════════ */
+  .toast {
+    position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(20px);
+    z-index: 200; background: var(--card2); border: .5px solid var(--cyan);
+    border-radius: 30px; padding: 9px 20px; font-size: 13px; font-weight: 600;
+    color: var(--cyan); opacity: 0; transition: all .3s; pointer-events: none;
+    display: flex; align-items: center; gap: 7px;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ══════════════════════════════════════════════════
+     MISC
+  ══════════════════════════════════════════════════ */
+  .empty-state {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 12px; color: var(--tm); text-align: center; padding: 40px;
+  }
+  .empty-icon { font-size: 52px; opacity: .5; }
+  .empty-title { font-size: 16px; font-weight: 700; color: var(--ts); }
+  .empty-sub { font-size: 13px; line-height: 1.6; max-width: 300px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">⚡</div>
+      <span class="logo-name">NeoCode AI</span>
+      <span class="logo-badge">AI</span>
+    </div>
+    <div class="hdr-btns">
+      <button class="hdr-btn" id="themeToggle" onclick="toggleTheme()">🌙 Dark</button>
+      <button class="hdr-btn" onclick="clearChat()">🗑 Clear</button>
+    </div>
+  </header>
+
+  <!-- TABS -->
+  <nav class="nav">
+    <div class="tab active" onclick="switchTab('chat',this)">💬 Chat</div>
+    <div class="tab" onclick="switchTab('preview',this)">👁 Preview</div>
+    <div class="tab" onclick="switchTab('templates',this)">📦 Templates</div>
+    <div class="tab" onclick="switchTab('history',this)">🕓 History</div>
+  </nav>
+
+  <!-- SCREENS -->
+  <div class="screens">
+
+    <!-- ① CHAT -->
+    <div class="screen active" id="screen-chat">
+      <div class="chat-wrap" id="chatWrap">
+        <!-- Welcome message -->
+        <div class="msg ai">
+          <div class="av ai">🤖</div>
+          <div class="bubble">
+            <div class="bubble-text">
+              Hey! I'm <strong>NeoCode AI</strong> 👋<br><br>
+              Tell me what to build — a login page, a calculator, a landing page, a game — and I'll generate the full HTML/CSS/JS code instantly.<br><br>
+              Try a prompt below or type your own!
+            </div>
+            <div class="bubble-time">Just now</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- INPUT -->
+      <div class="chat-input-wrap">
+        <div class="input-row">
+          <textarea class="prompt-input" id="promptInput" rows="1" placeholder="Ask me to build anything… e.g. 'create a todo app with dark theme'" onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+          <button class="send-btn" onclick="sendMessage()">➤</button>
+        </div>
+        <div class="input-hints">
+          <span class="hint-chip" onclick="useHint(this)">🔐 Login Page</span>
+          <span class="hint-chip" onclick="useHint(this)">🧮 Calculator</span>
+          <span class="hint-chip" onclick="useHint(this)">🃏 Card UI</span>
+          <span class="hint-chip" onclick="useHint(this)">🎮 Snake Game</span>
+          <span class="hint-chip" onclick="useHint(this)">📋 Todo App</span>
+          <span class="hint-chip" onclick="useHint(this)">🌦 Weather Card</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ② PREVIEW -->
+    <div class="screen" id="screen-preview">
+      <div class="preview-toolbar">
+        <div class="preview-url">
+          <div class="url-dot"></div>
+          <span>neocode://preview — Live Output</span>
+        </div>
+        <button class="refresh-btn" onclick="refreshPreview()">↺ Refresh</button>
+      </div>
+      <iframe id="preview-frame" sandbox="allow-scripts"></iframe>
+    </div>
+
+    <!-- ③ TEMPLATES -->
+    <div class="screen" id="screen-templates">
+      <div class="templates-grid" id="templatesGrid"></div>
+    </div>
+
+    <!-- ④ HISTORY -->
+    <div class="screen" id="screen-history">
+      <div class="history-list" id="historyList">
+        <div class="empty-state" id="historyEmpty">
+          <div class="empty-icon">🕓</div>
+          <div class="empty-title">No history yet</div>
+          <div class="empty-sub">Generate some code in the Chat tab and it'll appear here.</div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /screens -->
+</div><!-- /app -->
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">⚡ Live Preview</div>
+      <button class="close-btn" onclick="closeModalBtn()">✕</button>
+    </div>
+    <iframe id="modal-frame" sandbox="allow-scripts"></iframe>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+/* ═══════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════ */
+let history = [];
+let lastCode = '';
+let lastLang = 'html';
+let darkMode = true;
+
+/* ═══════════════════════════════════════════════
+   TABS
+═══════════════════════════════════════════════ */
+function switchTab(name, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('screen-' + name).classList.add('active');
+  if (name === 'history') renderHistory();
+  if (name === 'templates') renderTemplates();
+}
+
+/* ═══════════════════════════════════════════════
+   CHAT & AI
+═══════════════════════════════════════════════ */
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 140) + 'px';
+}
+
+function useHint(el) {
+  const text = el.textContent.replace(/^.+\s/, '');
+  document.getElementById('promptInput').value = 'Build me a ' + text.toLowerCase();
+  autoResize(document.getElementById('promptInput'));
+  document.getElementById('promptInput').focus();
+}
+
+function now() {
+  return new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+}
+
+function appendMsg(role, html, time) {
+  const wrap = document.getElementById('chatWrap');
+  const div = document.createElement('div');
+  div.className = 'msg ' + (role === 'user' ? 'user' : 'ai');
+  const label = role === 'user' ? 'YOU' : '🤖';
+  const avClass = role === 'user' ? 'u' : 'ai';
+  div.innerHTML = `
+    <div class="av ${avClass}">${label}</div>
+    <div class="bubble">
+      <div class="bubble-text">${html}</div>
+      <div class="bubble-time">${time || now()}</div>
+    </div>`;
+  wrap.appendChild(div);
+  wrap.scrollTop = wrap.scrollHeight;
+  return div;
+}
+
+function appendTyping() {
+  const wrap = document.getElementById('chatWrap');
+  const div = document.createElement('div');
+  div.className = 'msg ai';
+  div.id = 'typingMsg';
+  div.innerHTML = `
+    <div class="av ai">🤖</div>
+    <div class="bubble">
+      <div class="bubble-text">
+        <div class="typing">
+          <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+        </div>
+      </div>
+    </div>`;
+  wrap.appendChild(div);
+  wrap.scrollTop = wrap.scrollHeight;
+}
+
+function removeTyping() {
+  const t = document.getElementById('typingMsg');
+  if (t) t.remove();
+}
+
+async function sendMessage() {
+  const input = document.getElementById('promptInput');
+  const prompt = input.value.trim();
+  if (!prompt) return;
+
+  input.value = '';
+  input.style.height = 'auto';
+  appendMsg('user', escHtml(prompt));
+
+  appendTyping();
+
+  try {
+    const code = await callClaudeAPI(prompt);
+    removeTyping();
+    const lang = detectLang(prompt);
+    lastCode = code;
+    lastLang = lang;
+    const codeHtml = buildCodeBlock(code, lang);
+    appendMsg('ai', `Here's your <strong>${lang.toUpperCase()}</strong> code! You can preview it, copy it, or download it. 🚀<br>${codeHtml}`);
+    saveHistory(prompt, lang);
+    setPreviewContent(code);
+  } catch(err) {
+    removeTyping();
+    appendMsg('ai', `⚠️ ${escHtml(err.message)}`);
+  }
+}
+
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function detectLang(prompt) {
+  const p = prompt.toLowerCase();
+  if (p.includes('css') && !p.includes('html')) return 'css';
+  if (p.includes('javascript') || p.includes(' js ') || p.includes('script')) return 'js';
+  return 'html';
+}
+
+function buildCodeBlock(code, lang) {
+  const safeCode = escHtml(code);
+  const colored = syntaxColor(safeCode, lang);
+  const id = 'cb' + Date.now();
+  return `<div class="code-block" id="${id}">
+    <div class="code-header">
+      <span class="code-lang">${lang.toUpperCase()}</span>
+      <div class="code-actions">
+        <button class="code-btn" onclick="copyCode('${id}')">⧉ Copy</button>
+        <button class="code-btn preview-btn" onclick="previewCode('${id}')">▶ Preview</button>
+        <button class="code-btn dl-btn" onclick="downloadCode('${id}','${lang}')">⬇ Download</button>
+      </div>
+    </div>
+    <pre id="${id}-pre">${colored}</pre>
+  </div>`;
+}
+
+function syntaxColor(code, lang) {
+  if (lang === 'html') {
+    return code
+      .replace(/(&lt;\/?)([\w]+)/g, '<span class="tag">$1$2</span>')
+      .replace(/([\w-]+=)(".*?")/g, '<span class="atr">$1</span><span class="str">$2</span>');
+  }
+  if (lang === 'css') {
+    return code
+      .replace(/([\w-]+)\s*:/g, '<span class="atr">$1</span>:')
+      .replace(/(#[\w-]+|\.[\w-]+)/g, '<span class="tag">$1</span>');
+  }
+  if (lang === 'js') {
+    return code
+      .replace(/\b(const|let|var|function|return|if|else|for|while|class|new|this|import|export|default|async|await)\b/g, '<span class="kw">$1</span>')
+      .replace(/(".*?"|'.*?'|`.*?`)/g, '<span class="str">$1</span>')
+      .replace(/(\/\/.*)/g, '<span class="cm">$1</span>');
+  }
+  return code;
+}
+
+/* ═══════════════════════════════════════════════
+   CLAUDE API CALL
+═══════════════════════════════════════════════ */
+async function callClaudeAPI(userPrompt) {
+  const systemPrompt = `You are NeoCode AI, an expert code generator. 
+The user will ask you to create websites, UI components, games, or tools.
+RULES:
+- Respond with ONLY raw code, no explanations, no markdown fences, no backticks.
+- For HTML requests: output a complete, standalone HTML file with embedded CSS and JavaScript.
+- For CSS requests: output clean, modern CSS only.
+- For JavaScript requests: output clean, modern JavaScript only.
+- Code must work immediately in a browser without any setup.
+- Use modern CSS (variables, flexbox, grid, animations).
+- Make the output visually beautiful — dark themes, gradients, modern styling.
+- Keep code clean, well-commented, and beginner-friendly.`;
+
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 4000,
+      system: systemPrompt,
+      messages: [{ role: 'user', content: userPrompt }]
+    })
+  });
+
+  if (!resp.ok) {
+    const err = await resp.json().catch(()=>({}));
+    throw new Error(err.error?.message || 'API error ' + resp.status);
+  }
+
+  const data = await resp.json();
+  return data.content.map(b => b.text || '').join('').trim();
+}
+
+/* ═══════════════════════════════════════════════
+   CODE ACTIONS
+═══════════════════════════════════════════════ */
+function getRawCode(blockId) {
+  const pre = document.getElementById(blockId + '-pre');
+  return pre ? pre.innerText : lastCode;
+}
+
+function copyCode(blockId) {
+  const code = getRawCode(blockId);
+  navigator.clipboard.writeText(code).then(() => toast('✓ Copied to clipboard!'));
+}
+
+function previewCode(blockId) {
+  const code = getRawCode(blockId);
+  setModalContent(code);
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function downloadCode(blockId, lang) {
+  const code = getRawCode(blockId);
+  const ext = lang === 'js' ? 'js' : lang === 'css' ? 'css' : 'html';
+  const blob = new Blob([code], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'neocode.' + ext;
+  a.click();
+  toast('⬇ Downloading neocode.' + ext);
+}
+
+/* ═══════════════════════════════════════════════
+   PREVIEW
+═══════════════════════════════════════════════ */
+function setPreviewContent(code) {
+  const frame = document.getElementById('preview-frame');
+  frame.srcdoc = code;
+}
+
+function refreshPreview() {
+  if (lastCode) setPreviewContent(lastCode);
+}
+
+function setModalContent(code) {
+  document.getElementById('modal-frame').srcdoc = code;
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('modalOverlay'))
+    document.getElementById('modalOverlay').classList.remove('open');
+}
+
+function closeModalBtn() {
+  document.getElementById('modalOverlay').classList.remove('open');
+}
+
+/* ═══════════════════════════════════════════════
+   TEMPLATES
+═══════════════════════════════════════════════ */
+const TEMPLATES = [
+  { icon:'🔐', name:'Login Page',     desc:'Modern login form with validation and animations.',  color:'#00f5ff', bg:'rgba(0,245,255,.1)',  tag:'HTML',  prompt:'Create a modern, beautiful login page with email/password fields, gradient background, glowing button, and CSS animations. Make it stunning.' },
+  { icon:'🧮', name:'Calculator',     desc:'Fully functional calculator with history.',           color:'#bf5fff', bg:'rgba(191,95,255,.1)', tag:'HTML',  prompt:'Build a fully working calculator app with a dark theme, grid layout, history panel, and smooth button animations.' },
+  { icon:'📋', name:'Todo App',       desc:'Task manager with add, complete, delete.',            color:'#39ff14', bg:'rgba(57,255,20,.1)',  tag:'HTML',  prompt:'Create a beautiful todo app with dark mode, add/complete/delete tasks, local storage persistence, and smooth animations.' },
+  { icon:'🌦', name:'Weather Card',   desc:'Animated weather widget with forecast.',              color:'#ffaa00', bg:'rgba(255,170,0,.1)',  tag:'HTML',  prompt:'Design an animated weather card UI showing temperature, conditions, 5-day forecast, with gradients and weather icons.' },
+  { icon:'🎮', name:'Snake Game',     desc:'Classic snake game fully playable.',                  color:'#ff2d78', bg:'rgba(255,45,120,.1)', tag:'HTML',  prompt:'Create a fully playable Snake game with canvas, score tracking, speed increase, dark neon theme, and touch controls.' },
+  { icon:'🃏', name:'Card Flip',      desc:'Memory card flip matching game.',                     color:'#00f5ff', bg:'rgba(0,245,255,.1)',  tag:'HTML',  prompt:'Build a memory card flip matching game with animations, score, timer, win detection, and a beautiful dark theme.' },
+  { icon:'📊', name:'Dashboard',      desc:'Analytics dashboard with charts.',                    color:'#bf5fff', bg:'rgba(191,95,255,.1)', tag:'HTML',  prompt:'Create a beautiful analytics dashboard UI with stat cards, bar chart, line chart using canvas, dark sidebar, and responsive layout.' },
+  { icon:'🎵', name:'Music Player',   desc:'Stylish music player interface.',                     color:'#ff2d78', bg:'rgba(255,45,120,.1)', tag:'HTML',  prompt:'Build a beautiful music player UI with play/pause/skip controls, progress bar, album art placeholder, and animated equalizer bars.' },
+  { icon:'🌐', name:'Landing Page',   desc:'Product landing page with sections.',                 color:'#39ff14', bg:'rgba(57,255,20,.1)',  tag:'HTML',  prompt:'Create a stunning product landing page with hero section, features grid, testimonials, pricing table, and smooth scroll animations.' },
+  { icon:'💬', name:'Chat UI',        desc:'Messenger-style chat interface.',                     color:'#ffaa00', bg:'rgba(255,170,0,.1)',  tag:'HTML',  prompt:'Build a beautiful chat messenger UI with sent/received bubbles, typing indicator, emoji bar, and dark theme.' },
+  { icon:'🎨', name:'Color Picker',   desc:'HSL color picker with hex output.',                   color:'#00f5ff', bg:'rgba(0,245,255,.1)',  tag:'HTML',  prompt:'Create an interactive color picker with hue/saturation sliders, RGB/HEX/HSL output, live preview swatch, and copy button.' },
+  { icon:'⏰', name:'Pomodoro Timer', desc:'Focus timer with work/break cycles.',                 color:'#bf5fff', bg:'rgba(191,95,255,.1)', tag:'HTML',  prompt:'Build a Pomodoro timer app with 25-min work / 5-min break cycles, circular progress ring, sound alerts, session counter, and dark theme.' },
+];
+
+function renderTemplates() {
+  const grid = document.getElementById('templatesGrid');
+  grid.innerHTML = TEMPLATES.map(t => `
+    <div class="tpl-card" onclick="useTemplate('${escAttr(t.prompt)}')">
+      <div class="tpl-icon" style="background:${t.bg};">${t.icon}</div>
+      <div class="tpl-name">${t.name}</div>
+      <div class="tpl-desc">${t.desc}</div>
+      <span class="tpl-tag" style="background:${t.bg};color:${t.color};">${t.tag}</span>
+    </div>`).join('');
+}
+
+function escAttr(s) { return s.replace(/'/g,"\\'"); }
+
+function useTemplate(prompt) {
+  switchTab('chat', document.querySelectorAll('.tab')[0]);
+  document.getElementById('promptInput').value = prompt;
+  autoResize(document.getElementById('promptInput'));
+  setTimeout(sendMessage, 150);
+}
+
+/* ═══════════════════════════════════════════════
+   HISTORY
+═══════════════════════════════════════════════ */
+function saveHistory(prompt, lang) {
+  history.unshift({ prompt, lang, time: now(), code: lastCode });
+  if (history.length > 30) history.pop();
+}
+
+function renderHistory() {
+  const list = document.getElementById('historyList');
+  const empty = document.getElementById('historyEmpty');
+  if (!history.length) { empty.style.display = 'flex'; return; }
+  empty.style.display = 'none';
+
+  const colors = { html: '#00f5ff', css: '#bf5fff', js: '#ffaa00' };
+  const bgs    = { html: 'rgba(0,245,255,.1)', css: 'rgba(191,95,255,.1)', js: 'rgba(255,170,0,.1)' };
+
+  const items = history.map((h, i) => `
+    <div class="hist-item" onclick="loadHistory(${i})">
+      <div class="hist-icon">📄</div>
+      <div class="hist-body">
+        <div class="hist-prompt">${escHtml(h.prompt)}</div>
+        <div class="hist-meta">${h.time}</div>
+      </div>
+      <span class="hist-lang" style="background:${bgs[h.lang]||bgs.html};color:${colors[h.lang]||colors.html};">${h.lang.toUpperCase()}</span>
+    </div>`).join('');
+
+  list.innerHTML = `<div id="historyEmpty" class="empty-state" style="display:none;"></div>` + items;
+}
+
+function loadHistory(i) {
+  const h = history[i];
+  lastCode = h.code;
+  lastLang = h.lang;
+  setPreviewContent(h.code);
+  switchTab('chat', document.querySelectorAll('.tab')[0]);
+  const codeHtml = buildCodeBlock(h.code, h.lang);
+  appendMsg('ai', `Here's your <strong>${h.lang.toUpperCase()}</strong> code from history 🔁<br>${codeHtml}`, h.time);
+}
+
+/* ═══════════════════════════════════════════════
+   MISC
+═══════════════════════════════════════════════ */
+function clearChat() {
+  const wrap = document.getElementById('chatWrap');
+  wrap.innerHTML = '';
+  appendMsg('ai', 'Chat cleared! Ready for a new prompt. What shall we build? ✨');
+}
+
+function toggleTheme() {
+  darkMode = !darkMode;
+  const btn = document.getElementById('themeToggle');
+  if (!darkMode) {
+    document.documentElement.style.setProperty('--bg', '#f0f4ff');
+    document.documentElement.style.setProperty('--surface', '#e8edf7');
+    document.documentElement.style.setProperty('--card', '#ffffff');
+    document.documentElement.style.setProperty('--card2', '#f5f8ff');
+    document.documentElement.style.setProperty('--tp', '#1a2340');
+    document.documentElement.style.setProperty('--ts', '#5a6888');
+    document.documentElement.style.setProperty('--tm', '#9aa8c0');
+    btn.textContent = '☀️ Light';
+  } else {
+    document.documentElement.style.setProperty('--bg', '#080b14');
+    document.documentElement.style.setProperty('--surface', '#0d1120');
+    document.documentElement.style.setProperty('--card', '#111827');
+    document.documentElement.style.setProperty('--card2', '#161f33');
+    document.documentElement.style.setProperty('--tp', '#e8f0fe');
+    document.documentElement.style.setProperty('--ts', '#7b8db0');
+    document.documentElement.style.setProperty('--tm', '#4a5578');
+    btn.textContent = '🌙 Dark';
+  }
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+/* init templates */
+renderTemplates();
+</script>
+</body>
+</html>
